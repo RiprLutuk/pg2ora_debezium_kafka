@@ -1,0 +1,4 @@
+.env
+*.jar
+*.zip
+confluentinc-kafka-connect-jdbc-*/

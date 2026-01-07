@@ -1,0 +1,6 @@
+FROM quay.io/debezium/connect:2.5
+
+USER kafka
+
+# Copy Kafka Connect JDBC from local host
+COPY --chown=kafka:kafka confluentinc-kafka-connect-jdbc-10.7.4/lib /kafka/connect/kafka-connect-jdbc
