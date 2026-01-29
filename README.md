@@ -1,5 +1,7 @@
 # PostgreSQL to Oracle Real-Time Sync
 
+![Architecture](docs/pg2ora_architecture.png)
+
 Robust real-time data synchronization from **PostgreSQL** to **Oracle Database** using **Debezium**, **Kafka**, and **Kafka Connect**.
 
 ## Features
