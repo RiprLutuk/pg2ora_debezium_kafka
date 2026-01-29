@@ -53,12 +53,52 @@ sync_pg2ora/
 
 ### 1. Prerequisites
 
-- Docker & Docker Compose
-- PostgreSQL (source) with `wal_level = logical`
-- Oracle (target) with tables already created
-- Oracle JDBC driver (`ojdbc8.jar`)
+- **Docker & Docker Compose** (v2.0+)
+- **PostgreSQL** (source) with `wal_level = logical` enabled
+- **Oracle** (target) with tables already created
+- **Oracle JDBC Driver** (`ojdbc8.jar`)
 
-### 2. Configuration
+### 2. Download Oracle JDBC Driver
+
+The Oracle JDBC driver is required for the sink connector. Download it from Oracle:
+
+**Option A: Direct Download (Recommended)**
+
+1. Go to [Oracle JDBC Downloads](https://www.oracle.com/database/technologies/appdev/jdbc-downloads.html)
+2. Download `ojdbc8.jar` (for Oracle 19c/21c) or `ojdbc11.jar` (for Oracle 23c)
+3. Place the file in the project root directory
+
+**Option B: Maven Repository**
+
+```bash
+# Download from Maven Central (no Oracle account required)
+curl -L -o ojdbc8.jar https://repo1.maven.org/maven2/com/oracle/database/jdbc/ojdbc8/21.9.0.0/ojdbc8-21.9.0.0.jar
+```
+
+### 3. Download Kafka Connect JDBC Connector
+
+The Kafka Connect JDBC Connector is required for writing data to Oracle:
+
+```bash
+# Download from Confluent Hub
+curl -L -o kafka-connect-jdbc.zip https://d1i4a15mxbxib1.cloudfront.net/api/plugins/confluentinc/kafka-connect-jdbc/versions/10.7.4/confluentinc-kafka-connect-jdbc-10.7.4.zip
+
+# Extract
+unzip kafka-connect-jdbc.zip
+```
+
+After extraction, you should have:
+
+```
+confluentinc-kafka-connect-jdbc-10.7.4/
+└── lib/
+    ├── kafka-connect-jdbc-10.7.4.jar
+    └── ... (other dependencies)
+```
+
+> **Note:** If you need to connect to Oracle from your host machine (for debugging), you can install [Oracle Instant Client](https://www.oracle.com/database/technologies/instant-client/downloads.html). However, this is optional since the Kafka Connect container already includes all necessary drivers.
+
+### 4. Configuration
 
 ```bash
 # Copy and edit environment config
@@ -268,6 +308,11 @@ For large tables or high throughput:
 
 3. **Single-Column Keys**: Use single unique columns instead of composite keys when possible.
 
+## Authors
+
+- **Developer**: [RiprLutuk](https://github.com/RiprLutuk)
+- **AI Assistant**: [Google Gemini](https://gemini.google.com) (Antigravity)
+
 ## License
 
-MIT
+MIT License - See [LICENSE](LICENSE) for details.
