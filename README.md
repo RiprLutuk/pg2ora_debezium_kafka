@@ -1,12 +1,14 @@
-# PostgreSQL to Oracle Real-Time Sync (Debezium + Kafka Connect)
+# PostgreSQL to Oracle Real-Time Sync
 
-This project implements a robust real-time data synchronization pipeline from **PostgreSQL** to **Oracle Database** using **Debezium**, **Kafka**, and **Kafka Connect**.
+Robust real-time data synchronization from **PostgreSQL** to **Oracle Database** using **Debezium**, **Kafka**, and **Kafka Connect**.
 
-It is designed to handle enterprise scenarios, including:
--   **No Primary Keys**: Syncs tables without PKs using `REPLICA IDENTITY FULL` and Composite Keys.
--   **Case Sensitivity**: Handles Postgres (lowercase) to Oracle (uppercase) mapping automatically.
--   **Schema Mapping**: Maps generic Postgres schemas to specific Oracle schemas.
--   **External Databases**: Connects to existing AWS RDS and Oracle instances (not just local containers).
+## Features
+
+- **No Primary Keys**: Syncs tables without PKs using `REPLICA IDENTITY FULL` and composite keys
+- **Case Sensitivity**: Automatic Postgres (lowercase) → Oracle (UPPERCASE) mapping
+- **Schema Mapping**: Maps Postgres schemas to specific Oracle target schemas
+- **File-Based Configuration**: Easy-to-maintain config files for tables, exclusions, and key columns
+- **One-Click Setup**: Automated script handles all configuration
 
 ## Architecture
 
@@ -18,118 +20,254 @@ graph LR
     JDBC -->|Upsert/Delete| Oracle[(Oracle DB)]
 ```
 
-## Prerequisites
+## Project Structure
 
--   Docker & Docker Compose
--   PostgreSQL DB (Source) with `wal_level = logical`.
--   Oracle DB (Target).
--   Oracle JDBC Driver (`ojdbc8.jar`) - *Placed in the project root*.
-
-## Installation & Setup
-
-1.  **Clone the Repository**
-    ```bash
-    git clone https://github.com/RiprLutuk/pg2ora_debezium_kafka.git
-    cd pg2ora_debezium_kafka
-    ```
-
-2.  **Prepare Oracle Driver**
-    Due to licensing, you must provide `ojdbc8.jar` manually or ensure it downloads during build (current setup attempts download).
-    If you have a specific version, place `ojdbc8.jar` in this folder.
-
-3.  **Configure Environment**
-    Copy the example config and edit it with your credentials.
-    ```bash
-    cp .env.example .env
-    nano .env
-    ```
-    *   **Crucial Configs:**
-        *   `PG_HOST`, `PG_USER`, `PG_PASSWORD`
-        *   `ORA_HOST`, `ORA_USER`, `ORA_PASSWORD`, `ORA_SID`
-        *   `TOPIC_PREFIX`: Use a unique prefix (e.g., `pg_fix`) to avoid reading old Kafka data.
-
-4.  **Prepare Database (PostgreSQL)**
-    If your table **DOES NOT** have a Primary Key, run this on Postgres to enable full update/delete support:
-    ```sql
-    ALTER TABLE public.your_table_name REPLICA IDENTITY FULL;
-    ```
-
-5.  **Build and Start Infrastructure**
-    ```bash
-    docker-compose up -d --build
-    ```
-    Wait ~30 seconds for Kafka Connect to start (listen on port 8083).
-
-## Usage
-
-### 1. Register Connectors
-We use shell scripts to register the connectors via curl.
-
-**Step 1: Register Source (Debezium)**
-```bash
-./register-source.sh
 ```
-*Reads data from Postgres and writes to Kafka topics.*
-
-**Step 2: Register Sink (Oracle)**
-```bash
-./register-sink.sh
-```
-*Reads from Kafka and Upserts into Oracle.*
-
-### 2. Monitoring
-Access **Kafka UI** to view topics, messages, and consumer groups:
--   **URL**: `http://localhost:8080`
-
-## Debugging Guide (Troubleshooting)
-
-### Common Issues & Solutions
-
-#### 1. Data Not Appearing in Oracle ("Silent Failure")
-*   **Symptom**: Source works, Topic has data, but Oracle table is empty.
-*   **Cause**: Case sensitivity. Postgres sends `table_name`, Oracle expects `TABLE_NAME`.
-*   **Solution**: We configured `quote.sql.identifiers="never"` in the Sink.
-    *   *Check*: Ensure you query Oracle **without quotes**:
-        ```sql
-        SELECT * FROM TARGET_SCHEMA.TABLE_NAME; -- Correct
-        ```
-
-#### 2. "Null Key" Error (ConnectException)
-*   **Error**: `...requires records with a non-null key... but found record with a null key.`
-*   **Cause**: Table has no Primary Key, so Debezium sends null keys by default.
-*   **Solution**:
-    1.  Ensure `ALTER TABLE ... REPLICA IDENTITY FULL`.
-    2.  Check `register-source.sh` has `message.key.columns`.
-    3.  **Important**: Change `TOPIC_PREFIX` in `.env` if you have old "bad" data in Kafka.
-
-#### 3. Connector Failed / Crashed
-*   **Check Status**:
-    ```bash
-    curl -s http://localhost:8083/connectors/oracle-sink/status | jq
-    ```
-*   **Check Logs**:
-    ```bash
-    docker-compose logs --tail=100 connect
-    ```
-    *Look for "Caused by..." to find the root SQL or Network error.*
-
-#### 4. Delete Not Syncing
-*   **Cause**: Sink config `pk.mode` is set to `none`.
-*   **Solution**: Ensure `pk.mode` is `record_key` and `delete.enabled` is `true`. (Already configured in this project).
-
-## Useful Commands
-
-**Reset Everything (Delete Connectors)**
-```bash
-./delete-connectors.sh
+sync_pg2ora/
+├── .env                    # Environment config (credentials, prefixes)
+├── .env.example            # Template for .env
+├── docker-compose.yml      # Infrastructure (Kafka, Zookeeper, Connect, Kafka UI)
+├── Dockerfile-connect      # Custom Kafka Connect image with JDBC drivers
+├── setup-and-run.sh        # Main automation script (one-click setup)
+├── ojdbc8.jar              # Oracle JDBC driver
+│
+├── include_tables.txt      # Whitelist: Tables to sync (one per line)
+├── exclude_tables.txt      # Blacklist: Tables to exclude (one per line)
+├── key_columns.txt         # Key column configuration for each table
+│
+├── scripts/
+│   ├── register-source.sh  # Register Debezium PostgreSQL source connector
+│   ├── register-sink.sh    # Register JDBC Oracle sink connector
+│   ├── delete-connectors.sh # Delete all connectors (for reset)
+│   └── fix-permissions.sh  # Fix PostgreSQL table permissions
+│
+└── sql/
+    ├── apply_replica_identity.sql  # Auto-apply REPLICA IDENTITY FULL
+    ├── fetch_key_config.sql        # Fetch column info for message.key.columns
+    ├── fix_ownership.sql           # Fix table ownership issues
+    ├── generate_grant_sql.sql      # Generate GRANT SELECT statements
+    └── generate_ownership_sql.sql  # Generate ownership transfer SQL
 ```
 
-**Restart Sink Connector**
+## Quick Start
+
+### 1. Prerequisites
+
+- Docker & Docker Compose
+- PostgreSQL (source) with `wal_level = logical`
+- Oracle (target) with tables already created
+- Oracle JDBC driver (`ojdbc8.jar`)
+
+### 2. Configuration
+
 ```bash
+# Copy and edit environment config
+cp .env.example .env
+nano .env
+```
+
+**Key settings in `.env`:**
+
+```bash
+# PostgreSQL
+PG_HOST=your-postgres-host
+PG_USER=your_user
+PG_PASSWORD=your_password
+PG_DBNAME=your_database
+
+# Oracle
+ORA_HOST=your-oracle-host
+ORA_PORT=1521
+ORA_SID=ORCL
+ORA_USER=your_user
+ORA_PASSWORD=your_password
+
+# Sync Settings
+TOPIC_PREFIX=pg_sync_v1      # Change to reset Kafka topics
+TARGET_SCHEMA_PREFIX=TEST    # Oracle target schema
+```
+
+### 3. Configure Tables
+
+**Option A: Whitelist Mode (Recommended)**
+
+Edit `include_tables.txt`:
+
+```
+# Tables to sync (one per line)
+public.users
+public.orders
+public.products
+```
+
+**Option B: Schema Mode with Exclusions**
+
+Leave `include_tables.txt` empty and edit `exclude_tables.txt`:
+
+```
+# Tables to exclude
+public.logs
+public.temp_data
+```
+
+### 4. Configure Key Columns
+
+Edit `key_columns.txt` to specify which columns identify each row:
+
+```
+# Format: schema.table:column1,column2
+# Use unique/PK columns for best performance
+
+# Table with Primary Key
+public.users:id
+
+# Table with composite key
+public.order_items:order_id,product_id
+
+# Table without PK (use all columns - NOT recommended)
+public.logs:timestamp,message,level
+```
+
+> **Important:** Tables WITHOUT proper key columns will INSERT new rows instead of UPDATE when data changes.
+
+### 5. Run Setup
+
+```bash
+# Build and start infrastructure
+docker-compose up -d --build
+
+# Wait ~30 seconds for Kafka Connect to start
+
+# Run automation script
+chmod +x setup-and-run.sh
+./setup-and-run.sh
+```
+
+The script will:
+
+1. Apply `REPLICA IDENTITY FULL` to all tables
+2. Load key column configuration
+3. Register source and sink connectors
+4. Start syncing data
+
+### 6. Monitor
+
+- **Kafka UI**: <http://localhost:6001>
+- **Connector Status**:
+
+  ```bash
+  curl -s http://localhost:8083/connectors/postgres-source/status | jq
+  curl -s http://localhost:8083/connectors/oracle-sink/status | jq
+  ```
+
+## Key Concepts
+
+### Primary Keys and Updates
+
+For CDC (Change Data Capture) to work correctly with UPDATEs:
+
+| Scenario | Behavior |
+|----------|----------|
+| Table has PK | ✅ Updates work correctly |
+| Table has unique column | ✅ Use that column in `key_columns.txt` |
+| Table has NO unique column | ⚠️ Updates become INSERTs (duplicates) |
+
+**Solution for tables without PK:**
+
+```sql
+-- Add auto-increment ID in PostgreSQL
+ALTER TABLE public.your_table ADD COLUMN id SERIAL PRIMARY KEY;
+```
+
+### Changing Topic Prefix
+
+If you encounter errors or want a fresh start:
+
+1. Edit `.env`: Change `TOPIC_PREFIX=pg_sync_v2`
+2. Run: `./scripts/delete-connectors.sh && ./setup-and-run.sh`
+
+This creates new Kafka topics, ignoring old "bad" data.
+
+## Troubleshooting
+
+### "Null Key" Error
+
+```
+...requires records with a non-null key... but found record with a null key.
+```
+
+**Cause:** Table not in `key_columns.txt` or missing `REPLICA IDENTITY FULL`.
+
+**Solution:**
+
+1. Add table to `key_columns.txt`
+2. Change `TOPIC_PREFIX` in `.env`
+3. Re-run `./setup-and-run.sh`
+
+### "Commit of offsets timed out"
+
+**Cause:** Oracle is slow to respond (network or load issue).
+
+**Solution:**
+
+1. Check Oracle server load
+2. Add index on key columns in Oracle
+3. Reduce batch size in `scripts/register-sink.sh`
+
+### Updates Become INSERTs (Duplicates)
+
+**Cause:** Table has no unique key, or key column values are changing.
+
+**Solution:**
+
+1. Add a proper PK/unique column to the table
+2. Update `key_columns.txt` to use that column
+3. Reset with new `TOPIC_PREFIX`
+
+### Connector Not Running
+
+```bash
+# Check status
+curl -s http://localhost:8083/connectors/oracle-sink/status | jq
+
+# View logs
+docker-compose logs --tail=100 connect | grep -i error
+
+# Restart connector
 curl -X POST http://localhost:8083/connectors/oracle-sink/restart
 ```
 
-**Check Consumer Lag (Is Oracle behind?)**
+## Useful Commands
+
 ```bash
-docker-compose exec kafka /kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka:9092 --describe --group connect-oracle-sink
+# Delete all connectors (reset)
+./scripts/delete-connectors.sh
+
+# Full restart
+docker-compose down && docker-compose up -d && sleep 30 && ./setup-and-run.sh
+
+# Check Kafka topics
+docker exec sync_pg2ora_kafka_1 kafka-topics --bootstrap-server localhost:9092 --list
+
+# View connector config
+curl -s http://localhost:8083/connectors/postgres-source/config | jq
 ```
+
+## Performance Tuning
+
+For large tables or high throughput:
+
+1. **Batch Size** (in `scripts/register-sink.sh`):
+
+   ```json
+   "batch.size": "100",
+   "consumer.override.max.poll.records": "100"
+   ```
+
+2. **Oracle Indexes**: Ensure indexes exist on key columns for fast lookups.
+
+3. **Single-Column Keys**: Use single unique columns instead of composite keys when possible.
+
+## License
+
+MIT

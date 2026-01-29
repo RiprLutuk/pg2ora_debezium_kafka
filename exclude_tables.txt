@@ -1,0 +1,13 @@
+# List tables to exclude here, one per line.
+# Format: schema.table_name
+# Comments (#) and empty lines are ignored.
+
+# public.log_activity
+# public.temp_import_data
+
+public.address
+public.a_hp_servco_contract_type
+public.brim_zf_device_multicast
+public.brim_prog_error_log
+public.brim_zf_ont_avail
+public.brim_trig_error_log

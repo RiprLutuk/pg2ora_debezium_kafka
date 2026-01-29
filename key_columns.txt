@@ -1,0 +1,20 @@
+# ============================================================
+# KEY COLUMNS CONFIGURATION
+# ============================================================
+# Format: schema.table:column1,column2,column3
+# One table per line.
+# 
+# Tips:
+# - Use the unique/identifier columns for best upsert performance
+# - If table has PK: use the PK column(s)
+# - If no PK: use ALL columns (for row-level matching)
+# ============================================================
+
+# Example with single key (table has PK or unique ID):
+# public.users:id
+
+# Example with composite key (table without PK - use all columns):
+public.tb_user:user_id,app_id,user_name,group_name,created_by,created_date,is_active,last_login
+public.a_hp_batch:batch_id,batch_date,ori_file_name,file_name,total_hp,total_success_upload,total_double_upload,total_fail_upload,total_valid_hp,total_invalid_hp,status,created_by,hp_acceptance_date,is_deleted,deleted_by,deleted_date,memo_active_id,memo_active_type,mgt,memo_type,memo_rebuild_id,memo_rebuild_type,source_system
+public.brim_zf_ont_avail:rec_id
+public.test_sync:id

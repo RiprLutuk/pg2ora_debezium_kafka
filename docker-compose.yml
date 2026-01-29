@@ -40,6 +40,9 @@ services:
       - CONNECT_VALUE_CONVERTER=org.apache.kafka.connect.json.JsonConverter
       - CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE=true
       - CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE=true
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
     networks:
       - sync_network
 
@@ -47,7 +50,7 @@ services:
     container_name: kafka-ui
     image: provectuslabs/kafka-ui:latest
     ports:
-      - 8080:8080
+      - 6001:8080
     environment:
       - KAFKA_CLUSTERS_0_NAME=local
       - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=kafka:9092

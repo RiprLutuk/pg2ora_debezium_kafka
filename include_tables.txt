@@ -1,0 +1,15 @@
+# ============================================================
+# TABLE INCLUDE LIST (WHITELIST)
+# ============================================================
+# List the tables you want to sync here (schema.table).
+# If this file exists and is not empty, the system will verify
+# ONLY these tables and ignore the rest of the schema.
+# One table per line.
+# ============================================================
+
+# public.your_table_1
+# public.your_table_2
+public.a_hp_batch
+public.brim_zf_ont_avail
+public.tb_user
+public.test_sync
